@@ -1,0 +1,291 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>String Art Winder – G-code generator</title>
+<style>
+:root{--blue:#123a75;--deep:#0c274f;--yel:#f2d21f;--red:#d32f2f;--grn:#1e9e46;--ink:#16202c;--soft:#556270;--pale:#eaf0f8;--line:#cdd6e2}
+*{box-sizing:border-box}body{margin:0;font:15px/1.5 Ubuntu,"Noto Sans",Arial,sans-serif;color:var(--ink);background:#f6f8fb}
+header{background:var(--deep);color:#fff;padding:18px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;color:#c9d6ea}
+main{max-width:1100px;margin:0 auto;padding:18px}
+section{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px}
+h2{margin:0 0 10px;font-size:18px;color:var(--blue);display:flex;align-items:center;gap:10px}
+.n{display:inline-flex;width:28px;height:28px;border-radius:50%;background:var(--yel);color:var(--deep);font-weight:700;align-items:center;justify-content:center}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
+.card{border:2px solid var(--line);border-radius:10px;padding:12px;cursor:pointer;background:#fff;text-align:left;font:inherit}
+.card:hover{border-color:var(--blue)}.card.on{border-color:var(--blue);background:var(--pale)}
+.card b{font-size:17px;display:block}.badge{display:inline-block;font-size:12px;font-weight:700;color:#fff;border-radius:4px;padding:1px 7px;margin-top:6px}
+.ok{background:var(--grn)}.no{background:var(--red)}
+.tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:12px}.tab{border:1px solid var(--line);background:#fff;border-radius:6px;padding:7px 14px;cursor:pointer;font:inherit}
+.tab.on{background:var(--blue);color:#fff;border-color:var(--blue)}
+.row{display:flex;gap:18px;flex-wrap:wrap}.col{flex:1;min-width:300px}
+label{display:block;margin:8px 0 3px;font-weight:700;font-size:14px}input[type=range]{width:100%}
+select,textarea,input[type=number]{font:inherit;padding:6px;border:1px solid var(--line);border-radius:6px;width:100%}
+textarea{height:110px;font-family:"Ubuntu Mono",monospace}
+canvas{width:100%;max-width:440px;border:1px solid var(--line);border-radius:8px;background:#fff;display:block}
+.hint{color:var(--soft);font-size:13px}.warn{background:#fff2c9;border-radius:8px;padding:10px 12px;margin:10px 0}
+.stop{background:#fde7e7;border:2px solid var(--red);border-radius:8px;padding:10px 12px;margin:10px 0}
+.err{color:var(--red);font-weight:700;white-space:pre-line}
+.stats{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin:10px 0}.stats div{background:var(--pale);border-radius:8px;padding:8px}.stats b{display:block;font-size:18px;color:var(--deep)}
+button.go{background:var(--grn);color:#fff;border:0;border-radius:8px;padding:12px 20px;font:700 16px Ubuntu,Arial;cursor:pointer}
+button.go:disabled{background:#9aa6b2;cursor:not-allowed}
+.file{font:700 14px "Ubuntu Mono",monospace;background:#1d2b3e;color:#fff;padding:1px 6px;border-radius:4px;white-space:nowrap}
+a.dl{display:inline-block;margin:4px 8px 4px 0;padding:7px 12px;border:1px solid var(--blue);border-radius:6px;color:var(--blue);text-decoration:none;font-weight:700}
+.hidden{display:none}.pname{color:var(--blue)}
+footer{text-align:center;color:var(--soft);font-size:13px;padding:10px 0 30px}
+@media(max-width:700px){.cards,.stats{grid-template-columns:1fr 1fr}}
+</style></head><body>
+<header><h1>String Art Winder – G-code generator</h1><p>Turns your design into a print job: the printer prints the frame, pauses, then winds the thread. Everything runs in your browser; nothing is uploaded.</p></header>
+<main>
+
+<section><h2><span class="n">1</span>Your printer</h2>
+ <div class="cards" id="printers">
+  <button class="card" data-p="A1"><b>Bambu Lab A1</b>Round frame Ø180 mm, 90 pins<br><span class="badge ok">TESTED</span></button>
+  <button class="card" data-p="A1_mini"><b>Bambu Lab A1 mini</b>Round frame Ø140 mm, 69 pins<br><span class="badge no">NOT TESTED</span></button>
+  <button class="card" data-p="A2L"><b>Bambu Lab A2L</b>Round frame Ø280 mm, 142 pins<br><span class="badge no">NOT TESTED</span></button>
+ </div>
+ <p class="hint">Every file is made for one printer only, and its name ends with that printer. Never send it to another printer.</p>
+ <div id="untested" class="warn hidden"><b>Not tested on a real printer.</b> These files are made from the official Bambu Studio profile of this printer, with the same toolhead as the A1. Run the needle height and the demo first, and watch the first job with your hand near Stop.</div>
+</section>
+
+<section id="first" class="hidden"><h2><span class="n">2</span>First steps (once)</h2>
+ <p>Before your own design: set the needle height and run the demo star (see the guide). Ready files for <b class="pname"></b>:</p>
+ <div id="readyfiles"></div>
+</section>
+
+<section id="design" class="hidden"><h2><span class="n">3</span>Your design</h2>
+ <div class="tabs" id="tabs">
+  <button class="tab on" data-m="photo">From a photo</button><button class="tab" data-m="pattern">Geometric pattern</button>
+  <button class="tab" data-m="grid">Grid (straight lines)</button><button class="tab" data-m="list">My own pin list</button>
+ </div>
+ <div class="row"><div class="col">
+  <div data-mode="photo">
+   <label>Photo</label><input type="file" id="photo" accept="image/*">
+   <p class="hint">A face or a bold shape with a plain, light background works best. The photo is cropped to a circle.</p>
+   <label>Lines: <span id="plv">60</span></label><input type="range" id="plines" min="20" max="150" value="60">
+   <label><input type="checkbox" id="pinv"> Invert (light thread on a dark background)</label>
+  </div>
+  <div data-mode="pattern" class="hidden">
+   <label>Pattern</label><select id="pat"><option value="star">Star – the same step every line</option><option value="flower">Flower – two steps, one after the other</option><option value="spiral">Spiral – the step grows</option></select>
+   <label>Step: <span id="psv"></span> pins</label><input type="range" id="pstep" min="6" max="45" value="31">
+   <label id="ps2l">Second step: <span id="ps2v"></span> pins</label><input type="range" id="pstep2" min="6" max="45" value="17">
+   <label>Lines: <span id="pnv">90</span></label><input type="range" id="pn" min="10" max="150" value="90">
+  </div>
+  <div data-mode="grid" class="hidden">
+   <p>A rectangular frame with the thread in straight vertical and horizontal lines, one single thread. The frame and the route are fixed: download the ready job.</p>
+   <div id="gridfile"></div>
+   <div class="warn"><b>Not tested on a real printer yet,</b> on any of the three printers.</div>
+  </div>
+  <div data-mode="list" class="hidden">
+   <label>Pin numbers, in order</label><textarea id="plist" placeholder="0 45 12 57 24 ..."></textarea>
+   <p class="hint">Pin 0 is at the small notch, at the front. Numbers grow counter-clockwise, seen from above. The list must start with 0 (it is added if missing). Two pins in a row must be at least 6 pins apart, and no line twice.</p>
+  </div>
+  <div id="msg" class="err"></div>
+ </div>
+ <div class="col"><canvas id="view" width="880" height="880"></canvas><p class="hint" id="viewcap">Preview, seen from the front of the printer.</p></div></div>
+</section>
+
+<section id="out" class="hidden"><h2><span class="n">4</span>Download</h2>
+ <div class="stats"><div>Lines<b id="sl">–</b></div><div>Thread, about<b id="st">–</b></div><div>Frame print<b id="sp">–</b></div><div>Winding, about<b id="sw">–</b></div></div>
+ <div id="many" class="warn hidden"><b>More than 100 lines:</b> not tested yet. More thread sits on every hook; watch the job and stop if the thread climbs over the hooks.</div>
+ <div class="stop"><label style="margin:0"><input type="checkbox" id="confirm"> This file is for my <b class="pname"></b>. I will not send it to another printer.</label></div>
+ <button class="go" id="dl" disabled>Download <span id="fname"></span></button>
+ <p class="hint">Open the file in Bambu Studio (File → Open project) or copy it to the microSD card, then send it like the demo: needle mount OFF, plate empty. At the pause: clip on the mount, thread the needle, Resume.</p>
+</section>
+<footer>String Art Winder by Gelep Design · free for personal use · the files come without any warranty: watch your printer while it runs</footer>
+</main>
+<script type="module">
+import { buildJob, package3mf, checkSequence, chordOk, windingSeconds } from "./winder.js";
+const $ = id => document.getElementById(id);
+let P = null, DATA = null, PREFIX = null, MODE = "photo", SEQ = null, FILES = null, IMG = null;
+const cache = {};
+
+async function load(p) {
+  if (!cache[p]) {
+    const data = await (await fetch(`data/${p}.json`)).json();
+    const prefix = await (await fetch(`data/${data.prefix}`)).text();
+    cache[p] = { data, prefix };
+  }
+  return cache[p];
+}
+function predictionText() {
+  const xml = atob(DATA.template["Metadata/slice_info.config"] || "");
+  const t = +(xml.match(/key="prediction" value="(\d+)"/) || [0, 0])[1], g = (xml.match(/used_g="([\d.]+)"/) || [0, ""])[1];
+  return t ? `${Math.floor(t / 3600)} h ${Math.round(t % 3600 / 60)} min${g ? ", " + Math.round(+g) + " g" : ""}` : "–";
+}
+
+document.querySelectorAll("#printers .card").forEach(c => c.onclick = async () => {
+  document.querySelectorAll("#printers .card").forEach(x => x.classList.toggle("on", x === c));
+  P = c.dataset.p; $("msg").textContent = "Loading…";
+  ({ data: DATA, prefix: PREFIX } = await load(P));
+  FILES = FILES || await (await fetch("data/files.json")).json();
+  document.querySelectorAll(".pname").forEach(e => e.textContent = DATA.label);
+  $("untested").classList.toggle("hidden", DATA.tested);
+  $("readyfiles").innerHTML = FILES[P].filter(f => !f.includes("_grid_")).map(f => `<a class="dl" href="files/${P}/${f}" download>${f}</a>`).join("")
+    + `<p class="hint">calib_gap = needle height with the 3 mm gauge (prints nothing) · string_job_demo = small frame + star${P === "A1" ? " · winding_only_demo = the star again on the frame still on the plate" : ""}</p>`;
+  const g = FILES[P].find(f => f.includes("_grid_"));
+  $("gridfile").innerHTML = g ? `<a class="dl" href="files/${P}/${g}" download>${g}</a>` : "<p>Not available for this printer.</p>";
+  const n = DATA.layout.num_pins, step = $("pstep"), step2 = $("pstep2");
+  step.max = step2.max = Math.floor(n / 2); if (+step.value > n / 2) step.value = Math.floor(n * 0.35);
+  ["first", "design", "out"].forEach(id => $(id).classList.remove("hidden"));
+  $("confirm").checked = false; $("msg").textContent = "";
+  update();
+});
+document.querySelectorAll("#tabs .tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll("#tabs .tab").forEach(x => x.classList.toggle("on", x === t));
+  MODE = t.dataset.m;
+  document.querySelectorAll("[data-mode]").forEach(d => d.classList.toggle("hidden", d.dataset.mode !== MODE));
+  update();
+});
+["plines", "pinv", "pat", "pstep", "pstep2", "pn", "plist"].forEach(id => $(id).addEventListener("input", () => update()));
+$("confirm").onchange = () => $("dl").disabled = !($("confirm").checked && SEQ);
+$("photo").onchange = e => {
+  const f = e.target.files[0]; if (!f) return;
+  const im = new Image(); im.onload = () => { IMG = im; update(); }; im.src = URL.createObjectURL(f);
+};
+
+// ---------- view: bed coordinates, seen from the front (Y up)
+function viewTf() {
+  const pins = DATA.layout.pins, xs = pins.map(p => p.x), ys = pins.map(p => p.y);
+  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys);
+  const s = 800 / Math.max(x1 - x0, y1 - y0);
+  return (x, y) => [40 + (x - x0) * s, 840 - (y - y0) * s];
+}
+function draw(seq, bg) {
+  const c = $("view"), g = c.getContext("2d"), T = viewTf();
+  g.fillStyle = "#fff"; g.fillRect(0, 0, 880, 880);
+  if (bg) { g.globalAlpha = 0.18; g.drawImage(bg, 40, 40, 800, 800); g.globalAlpha = 1; }
+  const pins = DATA.layout.pins;
+  if (seq && seq.length > 1) {
+    g.strokeStyle = "rgba(20,40,70,0.55)"; g.lineWidth = 1.3; g.beginPath();
+    seq.forEach((p, i) => { const [x, y] = T(pins[p].x, pins[p].y); i ? g.lineTo(x, y) : g.moveTo(x, y); });
+    g.stroke();
+  }
+  g.fillStyle = "#666";
+  pins.forEach(p => { const [x, y] = T(p.x, p.y); g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); });
+  const [x0, y0] = T(pins[0].x, pins[0].y); g.fillStyle = "#d32f2f"; g.beginPath(); g.arc(x0, y0, 8, 0, 7); g.fill();
+  g.font = "bold 22px Ubuntu,Arial"; g.fillText("pin 0", x0 + 12, y0 - 6);
+}
+
+// ---------- photo: greedy line solver (same idea as planner/solver.py)
+let SOLVE_ID = 0;
+function photoTarget(res) {
+  const L = DATA.layout, T = viewTf();
+  const cv = document.createElement("canvas"); cv.width = cv.height = res;
+  const g = cv.getContext("2d"), s = Math.max(res / IMG.width, res / IMG.height);
+  g.drawImage(IMG, (res - IMG.width * s) / 2, (res - IMG.height * s) / 2, IMG.width * s, IMG.height * s);
+  const d = g.getImageData(0, 0, res, res).data, v = new Float32Array(res * res);
+  for (let i = 0; i < res * res; i++) v[i] = (0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2]) / 255;
+  const sorted = Float32Array.from(v).sort(), lo = sorted[Math.floor(res * res * 0.01)], hi = sorted[Math.floor(res * res * 0.99)];
+  const inv = $("pinv").checked, r = (res - 1) / 2;
+  for (let i = 0; i < res * res; i++) {
+    let a = Math.min(1, Math.max(0, (v[i] - lo) / Math.max(1e-6, hi - lo)));
+    a = inv ? a : 1 - a;
+    const y = Math.floor(i / res), x = i % res;
+    v[i] = (x - r) ** 2 + (y - r) ** 2 <= r * r ? a : 0;
+  }
+  // pins in pixels (same frame as the view)
+  const px = L.pins.map(p => { const [x, y] = T(p.x, p.y); return [Math.round((x - 40) / 800 * (res - 1)), Math.round((y - 40) / 800 * (res - 1))]; });
+  return { v, px, cv };
+}
+function linePix(a, b, res) {
+  let [x0, y0] = a; const [x1, y1] = b, out = [];
+  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
+  for (;;) { out.push(y0 * res + x0); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
+  return Int32Array.from(out);
+}
+function solvePhoto(lines) {
+  const res = 360, { v, px, cv } = photoTarget(res), n = px.length, cache = new Map(), used = new Set();
+  const key = (i, j) => i < j ? i * n + j : j * n + i;
+  const getLine = (i, j) => { const k = key(i, j); if (!cache.has(k)) cache.set(k, linePix(px[i], px[j], res)); return cache.get(k); };
+  const seq = [0]; let cur = 0;
+  for (let l = 0; l < lines; l++) {
+    let best = -1, bs = -1;
+    for (let j = 0; j < n; j++) {
+      if (!chordOk(DATA.layout, cur, j) || used.has(key(cur, j))) continue;
+      const pix = getLine(cur, j); let s = 0; for (const q of pix) s += v[q]; s /= pix.length;
+      if (s > bs) { bs = s; best = j; }
+    }
+    if (best < 0) break;
+    for (const q of getLine(cur, best)) v[q] = Math.max(0, v[q] - 0.22);
+    used.add(key(cur, best)); seq.push(best); cur = best;
+  }
+  return { seq, cv };
+}
+
+// ---------- geometric patterns: one continuous thread
+function pattern() {
+  const n = DATA.layout.num_pins, a = +$("pstep").value, b = +$("pstep2").value, lines = +$("pn").value, kind = $("pat").value;
+  const seq = [0], used = new Set(); let cur = 0;
+  const key = (i, j) => Math.min(i, j) + "-" + Math.max(i, j);
+  for (let l = 0; l < lines; l++) {
+    let step = kind === "star" ? a : kind === "flower" ? (l % 2 ? -b : a) : Math.round(a + (Math.floor(n / 2) - a) * l / Math.max(1, lines - 1));
+    let nxt = null;
+    for (const d of [0, 1, -1, 2, -2, 3]) {
+      const c = ((cur + step + d) % n + n) % n;
+      if (chordOk(DATA.layout, cur, c) && !used.has(key(cur, c))) { nxt = c; break; }
+    }
+    if (nxt === null) break;
+    used.add(key(cur, nxt)); seq.push(nxt); cur = nxt;
+  }
+  return seq;
+}
+
+function update() {
+  if (!DATA) return;
+  $("plv").textContent = $("plines").value; $("pnv").textContent = $("pn").value;
+  $("psv").textContent = $("pstep").value; $("ps2v").textContent = $("pstep2").value;
+  const fl = $("pat").value === "flower"; $("ps2l").style.display = $("pstep2").style.display = fl ? "" : "none";
+  $("msg").textContent = ""; SEQ = null;
+  $("out").classList.toggle("hidden", MODE === "grid");
+  if (MODE === "grid") { draw(null); return; }
+  let seq = null, bg = null;
+  try {
+    if (MODE === "photo") {
+      if (!IMG) { draw(null); $("msg").textContent = "Choose a photo."; return finish(); }
+      const id = ++SOLVE_ID; $("msg").textContent = "Calculating…";
+      setTimeout(() => {
+        if (id !== SOLVE_ID) return;
+        const r = solvePhoto(+$("plines").value); $("msg").textContent = "";
+        show(r.seq, r.cv);
+      }, 30);
+      return;
+    }
+    if (MODE === "pattern") seq = pattern();
+    if (MODE === "list") {
+      const nums = ($("plist").value.match(/-?\d+/g) || []).map(Number);
+      if (!nums.length) { draw(null); $("msg").textContent = "Paste the pin numbers."; return finish(); }
+      seq = nums[0] === 0 ? nums : [0, ...nums];
+      const pr = checkSequence(DATA.layout, seq);
+      if (seq.length - 1 > 150) pr.unshift(`${seq.length - 1} lines: the limit is 150.`);
+      if (pr.length) { draw(seq); $("msg").textContent = pr.slice(0, 6).join("\n") + (pr.length > 6 ? `\n… and ${pr.length - 6} more` : ""); return finish(); }
+    }
+    show(seq, bg);
+  } catch (e) { $("msg").textContent = e.message; finish(); }
+}
+function show(seq, bg) {
+  draw(seq, bg);
+  try {
+    const job = buildJob(DATA, PREFIX, seq);
+    SEQ = seq;
+    const L = DATA.layout.pins; let len = 0;
+    for (let i = 1; i < seq.length; i++) len += Math.hypot(L[seq[i]].x - L[seq[i - 1]].x, L[seq[i]].y - L[seq[i - 1]].y);
+    $("sl").textContent = seq.length - 1; $("st").textContent = (len / 1000 * 1.1 + 1).toFixed(0) + " m";
+    $("sp").textContent = predictionText(); $("sw").textContent = Math.round(windingSeconds(job.moves, DATA.cfg) / 60) + " min";
+    $("many").classList.toggle("hidden", seq.length - 1 <= 100);
+  } catch (e) { $("msg").textContent = "This design cannot be wound: " + e.message; SEQ = null; }
+  finish();
+}
+function finish() {
+  const name = `your_design_${P}.gcode.3mf`;
+  $("fname").textContent = name; $("dl").dataset.name = name;
+  $("dl").disabled = !($("confirm").checked && SEQ);
+}
+$("dl").onclick = async () => {
+  if (!SEQ) return;
+  $("dl").disabled = true;
+  const job = buildJob(DATA, PREFIX, SEQ);
+  const blob = await package3mf(DATA, job.text);
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = $("dl").dataset.name; a.click();
+  setTimeout(() => { URL.revokeObjectURL(a.href); $("dl").disabled = !$("confirm").checked; }, 1500);
+};
+</script>
+</body></html>
