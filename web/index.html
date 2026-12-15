@@ -4,7 +4,7 @@
 <style>
 :root{--blue:#123a75;--deep:#0c274f;--yel:#f2d21f;--red:#d32f2f;--grn:#1e9e46;--ink:#16202c;--soft:#556270;--pale:#eaf0f8;--line:#cdd6e2}
 *{box-sizing:border-box}body{margin:0;font:15px/1.5 Ubuntu,"Noto Sans",Arial,sans-serif;color:var(--ink);background:#f6f8fb}
-header{background:var(--deep);color:#fff;padding:18px 24px}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;color:#c9d6ea}
+header{background:var(--deep);color:#fff;padding:18px 24px}header{position:relative}.kofi{display:inline-block;background:var(--yel);color:var(--deep);font-weight:700;text-decoration:none;border-radius:20px;padding:7px 16px;white-space:nowrap}.kofi:hover{background:#fff}header .kofi{position:absolute;top:18px;right:24px}header h1{padding-right:190px}@media(max-width:640px){header .kofi{position:static;margin-top:10px}header h1{padding-right:0}}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;color:#c9d6ea}
 main{max-width:1100px;margin:0 auto;padding:18px}
 section{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px}
 h2{margin:0 0 10px;font-size:18px;color:var(--blue);display:flex;align-items:center;gap:10px}
@@ -33,7 +33,7 @@ a.dl{display:inline-block;margin:4px 8px 4px 0;padding:7px 12px;border:1px solid
 footer{text-align:center;color:var(--soft);font-size:13px;padding:10px 0 30px}
 @media(max-width:700px){.cards,.stats{grid-template-columns:1fr 1fr}}
 </style></head><body>
-<header><h1>String Art Winder – G-code generator</h1><p>Turns your design into a print job: the printer prints the frame, pauses, then winds the thread. Everything runs in your browser; nothing is uploaded.</p></header>
+<header><h1>String Art Winder – G-code generator</h1><p>Turns your design into a print job: the printer prints the frame, pauses, then winds the thread. Everything runs in your browser; nothing is uploaded.</p><a class="kofi" href="https://ko-fi.com/gelepdesign" target="_blank" rel="noopener">☕ Support me on Ko-fi</a></header>
 <main>
 
 <section><h2><span class="n">1</span>Your printer</h2>
@@ -90,7 +90,7 @@ footer{text-align:center;color:var(--soft);font-size:13px;padding:10px 0 30px}
  <button class="go" id="dl" disabled>Download <span id="fname"></span></button>
  <p class="hint">Open the file in Bambu Studio (File → Open project) or copy it to the microSD card, then send it like the demo: needle mount OFF, plate empty. At the pause: clip on the mount, thread the needle, Resume.</p>
 </section>
-<footer>String Art Winder by Gelep Design · free for personal use · the files come without any warranty: watch your printer while it runs</footer>
+<footer>String Art Winder by Gelep Design · free for personal use · the files come without any warranty: watch your printer while it runs<br>The generator is free. If it saved you time, you can <a href="https://ko-fi.com/gelepdesign" target="_blank" rel="noopener">buy me a coffee on Ko-fi</a> ☕</footer>
 </main>
 <script type="module">
 import { buildJob, package3mf, checkSequence, chordOk, windingSeconds } from "./winder.js";
