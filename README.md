@@ -21,7 +21,7 @@ Tested on the A1. The A1 mini and A2L files are made from the official Bambu Stu
 Green **Code** button → **Download ZIP**. To use the generator offline, open a terminal in the unzipped `web` folder, run `python3 -m http.server`, then open http://localhost:8000.
 
 ## Print the parts
-The 3D parts and print profiles are on MakerWorld (link coming soon).
+The 3D parts and print profiles (A1, A1 mini, A2L) are on MakerWorld: **[String Art Winder on MakerWorld](https://makerworld.com/en/models/3824927)**
 
 Only use winder files from this page. A changed file can move the needle where it should not.
 
