@@ -2,7 +2,7 @@
 
 Your Bambu Lab **A1, A1 mini or A2L** prints a frame with pins, pauses, and then winds string art by itself with a needle clipped onto the toolhead. This page makes the print job for your own design.
 
-**[Open the generator](web/)** – runs in your browser, nothing is uploaded.
+**[Open the generator](https://gelepdesign.github.io/string-winder/)** – runs in your browser, nothing is uploaded.
 
 ## ⚠️ Two rules for every job
 - **Use only the files with YOUR printer in the name** (`_A1`, `_A1_mini`, `_A2L`). The printed parts fit all three printers, the G-code files do not.
@@ -21,7 +21,7 @@ Tested on the A1. The A1 mini and A2L files are made from the official Bambu Stu
 Green **Code** button → **Download ZIP**. To use the generator offline, open a terminal in the unzipped `web` folder, run `python3 -m http.server`, then open http://localhost:8000.
 
 ## Print the parts
-The 3D parts and print profiles are on MakerWorld: [LINK]
+The 3D parts and print profiles are on MakerWorld (link coming soon).
 
 Only use winder files from this page. A changed file can move the needle where it should not.
 
