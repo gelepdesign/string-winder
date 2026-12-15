@@ -4,6 +4,8 @@ Your Bambu Lab **A1, A1 mini or A2L** prints a frame with pins, pauses, and then
 
 **[Open the generator](https://gelepdesign.github.io/string-winder/)** – runs in your browser, nothing is uploaded.
 
+[![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20me-f2d21f?logo=kofi&logoColor=0c274f)](https://ko-fi.com/gelepdesign) The generator and the files are free. If they saved you time, you can buy me a coffee ☕
+
 ## ⚠️ Two rules for every job
 - **Use only the files with YOUR printer in the name** (`_A1`, `_A1_mini`, `_A2L`). The printed parts fit all three printers, the G-code files do not.
 - **The needle mount is OFF when you send a job.** Every job starts with homing; you clip the mount on only at the pause.
