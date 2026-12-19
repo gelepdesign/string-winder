@@ -47,7 +47,7 @@ footer{text-align:center;color:var(--soft);font-size:13px;padding:10px 0 30px}
 </section>
 
 <section id="first" class="hidden"><h2><span class="n">2</span>First steps (once)</h2>
- <p>Before your own design: set the needle height and run the demo star (see the guide). Ready files for <b class="pname"></b>:</p>
+ <p>Before your own design: set the needle height and run the demo star (see the <a href="../docs/String-Art-Winder-Guide.pdf" target="_blank">assembly guide, PDF</a>, pages 12–14; the guide and the parts are also on <a href="https://makerworld.com/en/models/3824927" target="_blank">MakerWorld</a>). Ready files for <b class="pname"></b>:</p>
  <div id="readyfiles"></div>
 </section>
 
@@ -58,14 +58,15 @@ footer{text-align:center;color:var(--soft);font-size:13px;padding:10px 0 30px}
  </div>
  <div class="row"><div class="col">
   <div data-mode="photo">
-   <label>Photo</label><input type="file" id="photo" accept="image/*">
-   <p class="hint">A face or a bold shape with a plain, light background works best. The photo is cropped to a circle.</p>
+   <label>Photo</label><input type="file" id="photo" accept=".jpg,.jpeg,image/jpeg">
+   <p id="photoerr" class="err"></p>
+   <p class="hint"><b>JPG only.</b> PNG files are not accepted: they often have a transparent background, which spoils the result. A face or a bold shape with a plain, light background works best. The photo is cropped to a circle. For a heart, use <b>Geometric pattern → Heart</b>: it comes out much cleaner.</p>
    <label>Lines: <span id="plv">60</span></label><input type="range" id="plines" min="20" max="150" value="60">
    <label><input type="checkbox" id="pinv"> Invert (light thread on a dark background)</label>
   </div>
   <div data-mode="pattern" class="hidden">
-   <label>Pattern</label><select id="pat"><option value="star">Star – the same step every line</option><option value="flower">Flower – two steps, one after the other</option><option value="spiral">Spiral – the step grows</option></select>
-   <label>Step: <span id="psv"></span> pins</label><input type="range" id="pstep" min="6" max="45" value="31">
+   <label>Pattern</label><select id="pat"><option value="star">Star – the same step every line</option><option value="flower">Flower – two steps, one after the other</option><option value="spiral">Spiral – the step grows</option><option value="heart">Heart – lines along a heart outline</option></select>
+   <label id="psl">Step: <span id="psv"></span> pins</label><input type="range" id="pstep" min="6" max="45" value="31">
    <label id="ps2l">Second step: <span id="ps2v"></span> pins</label><input type="range" id="pstep2" min="6" max="45" value="17">
    <label>Lines: <span id="pnv">90</span></label><input type="range" id="pn" min="10" max="150" value="90">
   </div>
@@ -139,6 +140,11 @@ document.querySelectorAll("#tabs .tab").forEach(t => t.onclick = () => {
 $("confirm").onchange = () => $("dl").disabled = !($("confirm").checked && SEQ);
 $("photo").onchange = e => {
   const f = e.target.files[0]; if (!f) return;
+  $("photoerr").textContent = "";
+  if (!(f.type === "image/jpeg" || /\.jpe?g$/i.test(f.name))) {   // PNG/WebP/GIF can be transparent: refused
+    $("photoerr").textContent = `"${f.name}" is not a JPG. PNG files are not accepted: open the picture in any image editor and save it as JPG, with a white background.`;
+    e.target.value = ""; IMG = null; update(); return;
+  }
   const im = new Image(); im.onload = () => { IMG = im; update(); }; im.src = URL.createObjectURL(f);
 };
 
@@ -171,6 +177,7 @@ function photoTarget(res) {
   const L = DATA.layout, T = viewTf();
   const cv = document.createElement("canvas"); cv.width = cv.height = res;
   const g = cv.getContext("2d"), s = Math.max(res / IMG.width, res / IMG.height);
+  g.fillStyle = "#fff"; g.fillRect(0, 0, res, res);   // transparent PNG: background counts as white, not black
   g.drawImage(IMG, (res - IMG.width * s) / 2, (res - IMG.height * s) / 2, IMG.width * s, IMG.height * s);
   const d = g.getImageData(0, 0, res, res).data, v = new Float32Array(res * res);
   for (let i = 0; i < res * res; i++) v[i] = (0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2]) / 255;
@@ -211,9 +218,56 @@ function solvePhoto(lines) {
   return { seq, cv };
 }
 
+let HEART_GRID = null;
+function heartGrid(H, N, res, band) {      // band along the outline + inside mask; the slow part, kept per printer
+  const B = new Float32Array(res * res), I = new Uint8Array(res * res);
+  for (let iy = 0; iy < res; iy++) for (let ix = 0; ix < res; ix++) {
+    const x = (ix + 0.5) / res * 2 - 1, y = (iy + 0.5) / res * 2 - 1;
+    let d = 9; for (let k = 0; k < N; k += 2) d = Math.min(d, Math.hypot(x - H[k][0], y - H[k][1]));
+    B[iy * res + ix] = Math.max(0, 1 - d / band);
+    let c = false; for (let a = 0, b = N - 1; a < N; b = a++) { const [xa, ya] = H[a], [xb, yb] = H[b]; if ((ya > y) !== (yb > y) && x < (xb - xa) * (y - ya) / (yb - ya) + xa) c = !c; }
+    I[iy * res + ix] = c ? 1 : 0;
+  }
+  return { B, I };
+}
+// heart: a single thread whose lines run along the outline of a heart (point at pin 0). Greedy, like the photo solver:
+// each line takes the most of a thin band along the outline still not covered, and pays a little for crossing the heart.
+function heartPattern(lines) {
+  const pins = DATA.layout.pins, n = pins.length, R = Math.max(...pins.map(p => Math.max(Math.abs(p.local_x), Math.abs(p.local_y))));
+  const P = pins.map(p => [p.local_x / R, p.local_y / R]);
+  const N = 600, size = 0.78, H = [];
+  for (let k = 0; k < N; k++) { const t = 2 * Math.PI * k / N; H.push([16 * Math.sin(t) ** 3, 13 * Math.cos(t) - 5 * Math.cos(2 * t) - 2 * Math.cos(3 * t) - Math.cos(4 * t)]); }
+  const ys = H.map(h => h[1]), ym = (Math.max(...ys) + Math.min(...ys)) / 2;
+  for (const h of H) { h[0] = h[0] / 17 * size; h[1] = (h[1] - ym) / 17 * size; }
+  const res = 240, band = 0.035, lam = 0.25;
+  if (!HEART_GRID || HEART_GRID.n !== n || HEART_GRID.R !== R) HEART_GRID = { n, R, ...heartGrid(H, N, res, band) };
+  const B = Float32Array.from(HEART_GRID.B), I = HEART_GRID.I;
+  const cache = new Map(), used = new Set(), key = (i, j) => i < j ? i * n + j : j * n + i;
+  const pix = (i, j) => {
+    const k = key(i, j); if (cache.has(k)) return cache.get(k);
+    const [xa, ya] = P[i], [xb, yb] = P[j], L = Math.floor(Math.hypot(xb - xa, yb - ya) / 2 * res) + 2, s = new Set();
+    for (let m = 0; m < L; m++) { const t = m / (L - 1), x = xa + (xb - xa) * t, y = ya + (yb - ya) * t;
+      s.add(Math.min(res - 1, Math.max(0, Math.floor((y + 1) / 2 * res))) * res + Math.min(res - 1, Math.max(0, Math.floor((x + 1) / 2 * res)))); }
+    const a = Int32Array.from(s); cache.set(k, a); return a;
+  };
+  const seq = [0]; let cur = 0;
+  for (let l = 0; l < lines; l++) {
+    let best = -1, bs = -1e9;
+    for (let j = 0; j < n; j++) {
+      if (!chordOk(DATA.layout, cur, j) || used.has(key(cur, j))) continue;
+      let s = 0; for (const q of pix(cur, j)) s += B[q] - lam * I[q];
+      if (s > bs) { bs = s; best = j; }
+    }
+    if (best < 0) break;
+    for (const q of pix(cur, best)) B[q] = 0;
+    used.add(key(cur, best)); seq.push(best); cur = best;
+  }
+  return seq;
+}
 // ---------- geometric patterns: one continuous thread
 function pattern() {
   const n = DATA.layout.num_pins, a = +$("pstep").value, b = +$("pstep2").value, lines = +$("pn").value, kind = $("pat").value;
+  if (kind === "heart") return heartPattern(lines);
   const seq = [0], used = new Set(); let cur = 0;
   const key = (i, j) => Math.min(i, j) + "-" + Math.max(i, j);
   for (let l = 0; l < lines; l++) {
@@ -234,6 +288,7 @@ function update() {
   $("plv").textContent = $("plines").value; $("pnv").textContent = $("pn").value;
   $("psv").textContent = $("pstep").value; $("ps2v").textContent = $("pstep2").value;
   const fl = $("pat").value === "flower"; $("ps2l").style.display = $("pstep2").style.display = fl ? "" : "none";
+  const ht = $("pat").value === "heart"; $("psl").style.display = $("pstep").style.display = ht ? "none" : "";
   $("msg").textContent = ""; SEQ = null;
   $("out").classList.toggle("hidden", MODE === "grid");
   if (MODE === "grid") { draw(null); return; }
