@@ -60,15 +60,15 @@ footer{text-align:center;color:var(--soft);font-size:13px;padding:10px 0 30px}
   <div data-mode="photo">
    <label>Photo</label><input type="file" id="photo" accept=".jpg,.jpeg,image/jpeg">
    <p id="photoerr" class="err"></p>
-   <p class="hint"><b>JPG only.</b> PNG files are not accepted: they often have a transparent background, which spoils the result. A face or a bold shape with a plain, light background works best. The photo is cropped to a circle. For a heart, use <b>Geometric pattern → Heart</b>: it comes out much cleaner.</p>
-   <label>Lines: <span id="plv">60</span></label><input type="range" id="plines" min="20" max="150" value="60">
+   <p class="hint"><b>JPG only.</b> PNG files are not accepted: they often have a transparent background, which spoils the result. The photo is cropped to a circle.<br><b>Works:</b> one big subject, dark on a plain white background, large shapes (a silhouette, a close-up face). <b>Does not work:</b> text, small details, busy photos, group photos, landscapes; colour is ignored. For a heart, use <b>Geometric pattern → Heart</b>: it comes out much cleaner. Examples: <a href="../docs/String-Art-Winder-Generator-Manual.pdf" target="_blank">generator manual</a>, page 4.</p>
+   <label>Lines: <span id="plv">60</span></label><input type="range" id="plines" min="20" max="400" value="60">
    <label><input type="checkbox" id="pinv"> Invert (light thread on a dark background)</label>
   </div>
   <div data-mode="pattern" class="hidden">
    <label>Pattern</label><select id="pat"><option value="star">Star – the same step every line</option><option value="flower">Flower – two steps, one after the other</option><option value="spiral">Spiral – the step grows</option><option value="heart">Heart – lines along a heart outline</option></select>
    <label id="psl">Step: <span id="psv"></span> pins</label><input type="range" id="pstep" min="6" max="45" value="31">
    <label id="ps2l">Second step: <span id="ps2v"></span> pins</label><input type="range" id="pstep2" min="6" max="45" value="17">
-   <label>Lines: <span id="pnv">90</span></label><input type="range" id="pn" min="10" max="150" value="90">
+   <label>Lines: <span id="pnv">90</span></label><input type="range" id="pn" min="10" max="400" value="90">
   </div>
   <div data-mode="grid" class="hidden">
    <p>A rectangular frame with the thread in straight vertical and horizontal lines, one single thread. The frame and the route are fixed: download the ready job.</p>
@@ -211,7 +211,7 @@ function solvePhoto(lines) {
       const pix = getLine(cur, j); let s = 0; for (const q of pix) s += v[q]; s /= pix.length;
       if (s > bs) { bs = s; best = j; }
     }
-    if (best < 0) break;
+    if (best < 0 || bs < 0.08) break;   // nothing dark left: more lines would only grey the light areas
     for (const q of getLine(cur, best)) v[q] = Math.max(0, v[q] - 0.22);
     used.add(key(cur, best)); seq.push(best); cur = best;
   }
@@ -258,7 +258,7 @@ function heartPattern(lines) {
       let s = 0; for (const q of pix(cur, j)) s += B[q] - lam * I[q];
       if (s > bs) { bs = s; best = j; }
     }
-    if (best < 0) break;
+    if (best < 0 || bs <= 0) break;   // outline covered: more lines would only fill the heart
     for (const q of pix(cur, best)) B[q] = 0;
     used.add(key(cur, best)); seq.push(best); cur = best;
   }
@@ -299,21 +299,24 @@ function update() {
       const id = ++SOLVE_ID; $("msg").textContent = "Calculating…";
       setTimeout(() => {
         if (id !== SOLVE_ID) return;
-        const r = solvePhoto(+$("plines").value); $("msg").textContent = "";
+        const want = +$("plines").value, r = solvePhoto(want); $("msg").textContent = "";
         show(r.seq, r.cv);
+        if (SEQ && r.seq.length - 1 < want) $("msg").textContent = `Stopped at ${r.seq.length - 1} lines: the dark parts of the picture are covered; more lines would only grey the light areas.`;
       }, 30);
       return;
     }
     if (MODE === "pattern") seq = pattern();
+    const short = MODE === "pattern" && seq.length - 1 < +$("pn").value;
     if (MODE === "list") {
       const nums = ($("plist").value.match(/-?\d+/g) || []).map(Number);
       if (!nums.length) { draw(null); $("msg").textContent = "Paste the pin numbers."; return finish(); }
       seq = nums[0] === 0 ? nums : [0, ...nums];
       const pr = checkSequence(DATA.layout, seq);
-      if (seq.length - 1 > 150) pr.unshift(`${seq.length - 1} lines: the limit is 150.`);
+      if (seq.length - 1 > 400) pr.unshift(`${seq.length - 1} lines: the limit is 400.`);
       if (pr.length) { draw(seq); $("msg").textContent = pr.slice(0, 6).join("\n") + (pr.length > 6 ? `\n… and ${pr.length - 6} more` : ""); return finish(); }
     }
     show(seq, bg);
+    if (short && SEQ) $("msg").textContent = `Stopped at ${seq.length - 1} lines: ` + ($("pat").value === "heart" ? "the outline of the heart is complete." : "there is no free line left for this pattern.");
   } catch (e) { $("msg").textContent = e.message; finish(); }
 }
 function show(seq, bg) {
