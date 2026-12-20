@@ -53,16 +53,16 @@ footer{text-align:center;color:var(--soft);font-size:13px;padding:10px 0 30px}
 
 <section id="design" class="hidden"><h2><span class="n">3</span>Your design</h2>
  <div class="tabs" id="tabs">
-  <button class="tab on" data-m="photo">From a photo</button><button class="tab" data-m="pattern">Geometric pattern</button>
+  <button class="tab on" data-m="shape">Shaped frame</button><button class="tab" data-m="pattern">Geometric pattern</button>
   <button class="tab" data-m="grid">Grid (straight lines)</button><button class="tab" data-m="list">My own pin list</button>
  </div>
  <div class="row"><div class="col">
-  <div data-mode="photo">
-   <label>Photo</label><input type="file" id="photo" accept=".jpg,.jpeg,image/jpeg">
-   <p id="photoerr" class="err"></p>
-   <p class="hint"><b>JPG only.</b> PNG files are not accepted: they often have a transparent background, which spoils the result. The photo is cropped to a circle.<br><b>Works:</b> one big subject, dark on a plain white background, large shapes (a silhouette, a close-up face). <b>Does not work:</b> text, small details, busy photos, group photos, landscapes; colour is ignored. For a heart, use <b>Geometric pattern → Heart</b>: it comes out much cleaner. Examples: <a href="../docs/String-Art-Winder-Generator-Manual.pdf" target="_blank">generator manual</a>, page 4.</p>
-   <label>Lines: <span id="plv">60</span></label><input type="range" id="plines" min="20" max="400" value="60">
-   <label><input type="checkbox" id="pinv"> Invert (light thread on a dark background)</label>
+  <div data-mode="shape">
+   <p>The printer prints a frame in this shape, with its pins, then winds a ready pattern. Nothing to set: choose and download.</p>
+   <label>Frame shape</label><div class="tabs" id="shapes"></div>
+   <label>Pattern</label><div class="tabs" id="kinds"><button class="tab on" data-k="outline">Outline – open middle</button><button class="tab" data-k="full">Full – fills the shape</button></div>
+   <p class="hint" id="shapeinfo"></p>
+   <div class="warn"><b>New: not tested on a real printer yet.</b> The frames and the needle path are checked by simulation, with the same room round every pin as the tested round frame. Watch the first job.</div>
   </div>
   <div data-mode="pattern" class="hidden">
    <label>Pattern</label><select id="pat"><option value="star">Star – the same step every line</option><option value="flower">Flower – two steps, one after the other</option><option value="spiral">Spiral – the step grows</option><option value="heart">Heart – lines along a heart outline</option></select>
@@ -77,7 +77,7 @@ footer{text-align:center;color:var(--soft);font-size:13px;padding:10px 0 30px}
   </div>
   <div data-mode="list" class="hidden">
    <label>Pin numbers, in order</label><textarea id="plist" placeholder="0 45 12 57 24 ..."></textarea>
-   <p class="hint">Pin 0 is at the small notch, at the front. Numbers grow counter-clockwise, seen from above. The list must start with 0 (it is added if missing). Two pins in a row must be at least 6 pins apart, and no line twice.</p>
+   <p class="hint"><b id="pincount"></b> Pin 0 is at the small notch, at the front. Numbers grow counter-clockwise, seen from above. The list must start with 0 (it is added if missing). Two pins in a row must be at least 6 pins apart, and no line twice.</p>
   </div>
   <div id="msg" class="err"></div>
  </div>
@@ -96,7 +96,8 @@ footer{text-align:center;color:var(--soft);font-size:13px;padding:10px 0 30px}
 <script type="module">
 import { buildJob, package3mf, checkSequence, chordOk, windingSeconds } from "./winder.js";
 const $ = id => document.getElementById(id);
-let P = null, DATA = null, PREFIX = null, MODE = "photo", SEQ = null, FILES = null, IMG = null;
+let P = null, DATA = null, PREFIX = null, RDATA = null, RPREFIX = null, MODE = "shape", SEQ = null, FILES = null;
+let SHAPE = "heart", KIND = "outline", UPD = 0;
 const cache = {};
 
 async function load(p) {
@@ -116,8 +117,15 @@ function predictionText() {
 document.querySelectorAll("#printers .card").forEach(c => c.onclick = async () => {
   document.querySelectorAll("#printers .card").forEach(x => x.classList.toggle("on", x === c));
   P = c.dataset.p; $("msg").textContent = "Loading…";
-  ({ data: DATA, prefix: PREFIX } = await load(P));
-  FILES = FILES || await (await fetch("data/files.json")).json();
+  ({ data: RDATA, prefix: RPREFIX } = await load(P));
+  DATA = RDATA; PREFIX = RPREFIX;
+  FILES = FILES || await (await fetch("data/files.json", { cache: "no-cache" })).json();
+  if (!$("shapes").children.length) {
+    $("shapes").innerHTML = FILES.shapes.map(([k, l]) => `<button class="tab${k === SHAPE ? " on" : ""}" data-s="${k}">${l}</button>`).join("");
+    document.querySelectorAll("#shapes .tab").forEach(t => t.onclick = () => {
+      document.querySelectorAll("#shapes .tab").forEach(x => x.classList.toggle("on", x === t)); SHAPE = t.dataset.s; update();
+    });
+  }
   document.querySelectorAll(".pname").forEach(e => e.textContent = DATA.label);
   $("untested").classList.toggle("hidden", DATA.tested);
   $("readyfiles").innerHTML = FILES[P].filter(f => !f.includes("_grid_")).map(f => `<a class="dl" href="files/${P}/${f}" download>${f}</a>`).join("")
@@ -136,18 +144,11 @@ document.querySelectorAll("#tabs .tab").forEach(t => t.onclick = () => {
   document.querySelectorAll("[data-mode]").forEach(d => d.classList.toggle("hidden", d.dataset.mode !== MODE));
   update();
 });
-["plines", "pinv", "pat", "pstep", "pstep2", "pn", "plist"].forEach(id => $(id).addEventListener("input", () => update()));
+["pat", "pstep", "pstep2", "pn", "plist"].forEach(id => $(id).addEventListener("input", () => update()));
+document.querySelectorAll("#kinds .tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll("#kinds .tab").forEach(x => x.classList.toggle("on", x === t)); KIND = t.dataset.k; update();
+});
 $("confirm").onchange = () => $("dl").disabled = !($("confirm").checked && SEQ);
-$("photo").onchange = e => {
-  const f = e.target.files[0]; if (!f) return;
-  $("photoerr").textContent = "";
-  if (!(f.type === "image/jpeg" || /\.jpe?g$/i.test(f.name))) {   // PNG/WebP/GIF can be transparent: refused
-    $("photoerr").textContent = `"${f.name}" is not a JPG. PNG files are not accepted: open the picture in any image editor and save it as JPG, with a white background.`;
-    e.target.value = ""; IMG = null; update(); return;
-  }
-  const im = new Image(); im.onload = () => { IMG = im; update(); }; im.src = URL.createObjectURL(f);
-};
-
 // ---------- view: bed coordinates, seen from the front (Y up)
 function viewTf() {
   const pins = DATA.layout.pins, xs = pins.map(p => p.x), ys = pins.map(p => p.y);
@@ -169,53 +170,8 @@ function draw(seq, bg) {
   pins.forEach(p => { const [x, y] = T(p.x, p.y); g.beginPath(); g.arc(x, y, 4, 0, 7); g.fill(); });
   const [x0, y0] = T(pins[0].x, pins[0].y); g.fillStyle = "#d32f2f"; g.beginPath(); g.arc(x0, y0, 8, 0, 7); g.fill();
   g.font = "bold 22px Ubuntu,Arial"; g.fillText("pin 0", x0 + 12, y0 - 6);
-}
-
-// ---------- photo: greedy line solver (same idea as planner/solver.py)
-let SOLVE_ID = 0;
-function photoTarget(res) {
-  const L = DATA.layout, T = viewTf();
-  const cv = document.createElement("canvas"); cv.width = cv.height = res;
-  const g = cv.getContext("2d"), s = Math.max(res / IMG.width, res / IMG.height);
-  g.fillStyle = "#fff"; g.fillRect(0, 0, res, res);   // transparent PNG: background counts as white, not black
-  g.drawImage(IMG, (res - IMG.width * s) / 2, (res - IMG.height * s) / 2, IMG.width * s, IMG.height * s);
-  const d = g.getImageData(0, 0, res, res).data, v = new Float32Array(res * res);
-  for (let i = 0; i < res * res; i++) v[i] = (0.299 * d[4 * i] + 0.587 * d[4 * i + 1] + 0.114 * d[4 * i + 2]) / 255;
-  const sorted = Float32Array.from(v).sort(), lo = sorted[Math.floor(res * res * 0.01)], hi = sorted[Math.floor(res * res * 0.99)];
-  const inv = $("pinv").checked, r = (res - 1) / 2;
-  for (let i = 0; i < res * res; i++) {
-    let a = Math.min(1, Math.max(0, (v[i] - lo) / Math.max(1e-6, hi - lo)));
-    a = inv ? a : 1 - a;
-    const y = Math.floor(i / res), x = i % res;
-    v[i] = (x - r) ** 2 + (y - r) ** 2 <= r * r ? a : 0;
-  }
-  // pins in pixels (same frame as the view)
-  const px = L.pins.map(p => { const [x, y] = T(p.x, p.y); return [Math.round((x - 40) / 800 * (res - 1)), Math.round((y - 40) / 800 * (res - 1))]; });
-  return { v, px, cv };
-}
-function linePix(a, b, res) {
-  let [x0, y0] = a; const [x1, y1] = b, out = [];
-  const dx = Math.abs(x1 - x0), dy = -Math.abs(y1 - y0), sx = x0 < x1 ? 1 : -1, sy = y0 < y1 ? 1 : -1; let e = dx + dy;
-  for (;;) { out.push(y0 * res + x0); if (x0 === x1 && y0 === y1) break; const e2 = 2 * e; if (e2 >= dy) { e += dy; x0 += sx; } if (e2 <= dx) { e += dx; y0 += sy; } }
-  return Int32Array.from(out);
-}
-function solvePhoto(lines) {
-  const res = 360, { v, px, cv } = photoTarget(res), n = px.length, cache = new Map(), used = new Set();
-  const key = (i, j) => i < j ? i * n + j : j * n + i;
-  const getLine = (i, j) => { const k = key(i, j); if (!cache.has(k)) cache.set(k, linePix(px[i], px[j], res)); return cache.get(k); };
-  const seq = [0]; let cur = 0;
-  for (let l = 0; l < lines; l++) {
-    let best = -1, bs = -1;
-    for (let j = 0; j < n; j++) {
-      if (!chordOk(DATA.layout, cur, j) || used.has(key(cur, j))) continue;
-      const pix = getLine(cur, j); let s = 0; for (const q of pix) s += v[q]; s /= pix.length;
-      if (s > bs) { bs = s; best = j; }
-    }
-    if (best < 0 || bs < 0.08) break;   // nothing dark left: more lines would only grey the light areas
-    for (const q of getLine(cur, best)) v[q] = Math.max(0, v[q] - 0.22);
-    used.add(key(cur, best)); seq.push(best); cur = best;
-  }
-  return { seq, cv };
+  g.fillStyle = "#333"; g.fillText(`${pins.length} pins (0–${pins.length - 1})`, 16, 34);
+  if ($("pincount")) $("pincount").textContent = `This frame has ${pins.length} pins, numbered 0–${pins.length - 1}: in another generator, set ${pins.length} pins.`;
 }
 
 let HEART_GRID = null;
@@ -283,9 +239,16 @@ function pattern() {
   return seq;
 }
 
-function update() {
-  if (!DATA) return;
-  $("plv").textContent = $("plines").value; $("pnv").textContent = $("pn").value;
+async function update() {
+  if (!RDATA) return;
+  const id = ++UPD;
+  if (MODE === "shape") {
+    $("msg").textContent = "Loading…";
+    const d = await load(`${P}_${SHAPE}`);
+    if (id !== UPD) return;
+    DATA = d.data; PREFIX = d.prefix;
+  } else { DATA = RDATA; PREFIX = RPREFIX; }
+  $("pnv").textContent = $("pn").value;
   $("psv").textContent = $("pstep").value; $("ps2v").textContent = $("pstep2").value;
   const fl = $("pat").value === "flower"; $("ps2l").style.display = $("pstep2").style.display = fl ? "" : "none";
   const ht = $("pat").value === "heart"; $("psl").style.display = $("pstep").style.display = ht ? "none" : "";
@@ -294,16 +257,9 @@ function update() {
   if (MODE === "grid") { draw(null); return; }
   let seq = null, bg = null;
   try {
-    if (MODE === "photo") {
-      if (!IMG) { draw(null); $("msg").textContent = "Choose a photo."; return finish(); }
-      const id = ++SOLVE_ID; $("msg").textContent = "Calculating…";
-      setTimeout(() => {
-        if (id !== SOLVE_ID) return;
-        const want = +$("plines").value, r = solvePhoto(want); $("msg").textContent = "";
-        show(r.seq, r.cv);
-        if (SEQ && r.seq.length - 1 < want) $("msg").textContent = `Stopped at ${r.seq.length - 1} lines: the dark parts of the picture are covered; more lines would only grey the light areas.`;
-      }, 30);
-      return;
+    if (MODE === "shape") {
+      seq = DATA.patterns[KIND];
+      $("shapeinfo").textContent = `${DATA.shape_label} frame, ${Math.round(DATA.layout.outer_size[0])} × ${Math.round(DATA.layout.outer_size[1])} mm, ${DATA.layout.num_pins} pins, ${seq.length - 1} lines. The same frame on every printer.`;
     }
     if (MODE === "pattern") seq = pattern();
     const short = MODE === "pattern" && seq.length - 1 < +$("pn").value;
@@ -333,7 +289,7 @@ function show(seq, bg) {
   finish();
 }
 function finish() {
-  const name = `your_design_${P}.gcode.3mf`;
+  const name = MODE === "shape" ? `string_job_${SHAPE}_${KIND}_${P}.gcode.3mf` : `your_design_${P}.gcode.3mf`;
   $("fname").textContent = name; $("dl").dataset.name = name;
   $("dl").disabled = !($("confirm").checked && SEQ);
 }

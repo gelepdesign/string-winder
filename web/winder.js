@@ -239,7 +239,7 @@ export function windingSection(nozzleMoves, cfg, meta) {
 function pyNum(v) { return Number.isInteger(v) ? v.toFixed(1) : String(v); }
 
 // whole job text = prefix (frame + pause + needle check) + winding + end
-export function buildJob(data, prefix, sequence, shape = "circular") {
+export function buildJob(data, prefix, sequence, shape = data.layout.shape || "circular") {
   const meta = { lines: sequence.length - 1, pins: data.layout.num_pins, shape };
   const nozzle = toNozzle(needlePath(sequence, data.layout, data.cfg), data.cfg);
   const lines = windingSection(nozzle, data.cfg, meta).concat(data.end);
