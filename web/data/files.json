@@ -14,5 +14,31 @@
   "calib_gap_A2L.gcode.3mf",
   "string_job_demo_A2L.gcode.3mf",
   "string_job_grid_A2L.gcode.3mf"
+ ],
+ "shapes": [
+  [
+   "heart",
+   "Heart"
+  ],
+  [
+   "triangle",
+   "Triangle"
+  ],
+  [
+   "square",
+   "Square"
+  ],
+  [
+   "pentagon",
+   "Pentagon"
+  ],
+  [
+   "hexagon",
+   "Hexagon"
+  ],
+  [
+   "octagon",
+   "Octagon"
+  ]
  ]
 }
