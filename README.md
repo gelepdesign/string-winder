@@ -7,7 +7,7 @@ Your Bambu Lab **A1, A1 mini or A2L** prints a frame with pins, pauses, and then
 [![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20me-f2d21f?logo=kofi&logoColor=0c274f)](https://ko-fi.com/gelepdesign) The generator and the files are free. If they saved you time, you can buy me a coffee ☕
 
 ## ❤️ Shaped frames
-Pick a **heart**, triangle, square, pentagon, hexagon or octagon: the printer prints a frame in that shape and winds a ready pattern on it (**Outline** or **Full**), in one job. About 140 mm, the same on all three printers. *New: checked by simulation, not tested on a real printer yet.*
+Pick a **heart**, triangle, square, pentagon, hexagon or octagon: the printer prints a frame in that shape and winds a ready pattern on it (**Outline** or **Full**), in one job. About 140 mm, the same on all three printers. **Heart – Full is tested on the A1** ([step by step, PDF](docs/String-Art-Winder-Your-First-Heart.pdf)); the other shapes are checked by simulation, watch the first job.
 
 For a picture from a photo, use any other string-art program and paste its pin list in **My own pin list** (round frame): the page shows how many pins to set.
 
@@ -23,7 +23,7 @@ Tested on the A1. The A1 mini and A2L files are made from the official Bambu Stu
 | `web/` | The generator page |
 | `web/data/` | Frames for the generator: round frame and shaped frames, one set per printer |
 | `web/files/<printer>/` | Ready jobs: needle height (`calib_gap_…`), demo star (`string_job_demo_…`), grid (`string_job_grid_…`) |
-| `docs/` | [Assembly and user guide](docs/String-Art-Winder-Guide.pdf) · [Generator manual](docs/String-Art-Winder-Generator-Manual.pdf) |
+| `docs/` | [Assembly and user guide](docs/String-Art-Winder-Guide.pdf) · [Generator manual](docs/String-Art-Winder-Generator-Manual.pdf) · [Your first heart](docs/String-Art-Winder-Your-First-Heart.pdf) |
 
 ## Download
 Green **Code** button → **Download ZIP**. To use the generator offline, open a terminal in the unzipped `web` folder, run `python3 -m http.server`, then open http://localhost:8000.
