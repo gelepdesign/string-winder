@@ -3,7 +3,8 @@
   "calib_gap_A1.gcode.3mf",
   "string_job_demo_A1.gcode.3mf",
   "winding_only_demo_A1.gcode.3mf",
-  "string_job_grid_A1.gcode.3mf"
+  "string_job_grid_A1.gcode.3mf",
+  "winding_only_grid_A1.gcode.3mf"
  ],
  "A1_mini": [
   "calib_gap_A1_mini.gcode.3mf",
