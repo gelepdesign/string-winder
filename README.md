@@ -4,7 +4,7 @@ Your Bambu Lab **A1, A1 mini or A2L** prints a frame with pins, pauses, and then
 
 **[Open the generator](https://gelepdesign.github.io/string-winder/)** – runs in your browser, nothing is uploaded.
 
-▶️ **Watch on YouTube:** [Full guide, 10 min](https://youtu.be/WattbVruDFo) · [Short version, print + wind, 4 min](https://youtu.be/8R2SbtllfXM)
+▶️ **Watch on YouTube:** [Full guide, 10 min](https://youtu.be/WattbVruDFo) · [Short version, print + wind, 4 min](https://youtu.be/8R2SbtllfXM) · [Diamond, 1 min](https://youtu.be/azdu61UuF98)
 
 [![Support me on Ko-fi](https://img.shields.io/badge/Ko--fi-Support%20me-f2d21f?logo=kofi&logoColor=0c274f)](https://ko-fi.com/gelepdesign) The generator and the files are free. If they saved you time, you can buy me a coffee ☕
 
