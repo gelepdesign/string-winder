@@ -35,4 +35,7 @@ The 3D parts and print profiles (A1, A1 mini, A2L) are on MakerWorld: **[String 
 
 Only use winder files from this page. A changed file can move the needle where it should not.
 
+## ✉️ Contact
+Questions, ideas or collaborations: **[gelep.design@outlook.com](mailto:gelep.design@outlook.com)**
+
 String Art Winder by Gelep Design · free for personal use · no warranty: watch your printer while it runs.
