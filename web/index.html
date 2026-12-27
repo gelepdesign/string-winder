@@ -63,7 +63,7 @@ footer{text-align:center;color:var(--soft);font-size:13px;padding:10px 0 30px}
    <label>Frame shape</label><div class="tabs" id="shapes"></div>
    <label>Pattern</label><div class="tabs" id="kinds"><button class="tab on" data-k="outline">Outline – open middle</button><button class="tab" data-k="full">Full – fills the shape</button></div>
    <p class="hint" id="shapeinfo"></p>
-   <div class="warn"><b>Heart – Full is tested on the A1</b> (photos and video on MakerWorld, step by step in <a href="../docs/String-Art-Winder-Your-First-Heart.pdf" target="_blank">Your first heart, PDF</a>). The other shapes, and every shape on the A1 mini and A2L, are checked by simulation with the same room round every pin: watch the first job.</div>
+   <div class="warn"><b>Heart – Full and Diamond – Full are tested on the A1</b> (photos and video on MakerWorld, step by step in <a href="../docs/String-Art-Winder-Your-First-Heart.pdf" target="_blank">Your first heart, PDF</a>). The other shapes, and every shape on the A1 mini and A2L, are checked by simulation with the same room round every pin: watch the first job.</div>
   </div>
   <div data-mode="pattern" class="hidden">
    <label>Pattern</label><select id="pat"><option value="star">Star – the same step every line</option><option value="flower">Flower – two steps, one after the other</option><option value="spiral">Spiral – the step grows</option><option value="heart">Heart – lines along a heart outline</option></select>
@@ -98,7 +98,7 @@ footer{text-align:center;color:var(--soft);font-size:13px;padding:10px 0 30px}
  <div id="two"><p style="margin:10px 0 4px"><b>You get two files.</b> If the browser asks, allow it to download several files. You can also take them one by one:</p>
   <ul class="two"><li><button class="lnk" id="dl1" disabled></button><br>the whole job: prints the frame, then winds</li>
   <li><button class="lnk" id="dl2" disabled></button><br>only the winding, from the first line, on the frame <b>still on the plate</b>: use it if the thread breaks or the winding fails</li></ul></div>
- <div id="wohelp" class="warn"><b>Before you send winding_only:</b> do not move the frame or the plate. Take off the needle mount and the old thread. On the printer screen, raise the head to at least 30 mm above the pins. Then send it and watch: the head goes behind the frame and waits 15 s. <b>If the nozzle is not above the empty plate, press Stop.</b> At the pause: clip on the mount, thread the needle, Resume.</div>
+ <div id="wohelp" class="warn"><b>Before you send winding_only:</b> do not move the frame or the plate. <b>Shaped frame with a 4 mm base</b> (downloaded before 28 December 2026)? Do not use this file: the needle would hit the frame. The new base is 2.4 mm. Take off the needle mount and the old thread. On the printer screen, raise the head to at least 30 mm above the pins. Then send it and watch: the head goes behind the frame and waits 15 s. <b>If the nozzle is not above the empty plate, press Stop.</b> At the pause: clip on the mount, thread the needle, Resume.</div>
  <p id="nowo" class="hint hidden"><b>winding_only is for the A1 only.</b> Homing with a frame on the plate is not worked out for the <span class="pname"></span>: if the winding fails, print the frame again.</p>
  <p class="hint">Open the file in Bambu Studio (File → Open project) or copy it to the microSD card, then send the whole job (string_job or your_design) like the demo: needle mount OFF, plate empty. At the pause: clip on the mount, thread the needle, Resume.</p>
 </section>
@@ -113,8 +113,11 @@ const cache = {};
 
 async function load(p) {
   if (!cache[p]) {
-    const data = await (await fetch(`data/${p}.json`)).json();
-    const prefix = await (await fetch(`data/${data.prefix}`)).text();
+    // no-cache = ask the server every time: the frame G-code and the winding heights must be of the same version
+    const data = await (await fetch(`data/${p}.json`, { cache: "no-cache" })).json();
+    const prefix = await (await fetch(`data/${data.prefix}`, { cache: "no-cache" })).text();
+    const h = /; max_z_height: ([\d.]+)/.exec(prefix);
+    if (!h || Math.abs(h[1] - data.layout.pin_top_z) > 0.01) throw new Error("the frame file and the winding data are of different versions. Wait a few minutes and reload the page (Ctrl+F5)");
     cache[p] = { data, prefix };
   }
   return cache[p];
@@ -280,7 +283,9 @@ async function update() {
   const id = ++UPD;
   if (MODE === "shape") {
     $("msg").textContent = "Loading…";
-    const d = await load(`${P}_${SHAPE}`);
+    let d;
+    try { d = await load(`${P}_${SHAPE}`); }
+    catch (e) { if (id === UPD) { SEQ = null; ready(); $("msg").textContent = "This shape cannot be loaded: " + e.message; } return; }
     if (id !== UPD) return;
     DATA = d.data; PREFIX = d.prefix;
   } else { DATA = RDATA; PREFIX = RPREFIX; }
