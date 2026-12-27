@@ -30,6 +30,7 @@ button.go:disabled{background:#9aa6b2;cursor:not-allowed}
 .file{font:700 14px "Ubuntu Mono",monospace;background:#1d2b3e;color:#fff;padding:1px 6px;border-radius:4px;white-space:nowrap}
 a.dl{display:inline-block;margin:4px 8px 4px 0;padding:7px 12px;border:1px solid var(--blue);border-radius:6px;color:var(--blue);text-decoration:none;font-weight:700}
 .hidden{display:none}.pname{color:var(--blue)}
+.hand{max-width:440px;border-top:1px solid var(--line);margin-top:14px;padding-top:10px}.hand .ph{display:flex;gap:10px;margin:8px 0}.hand figure{margin:0;flex:1}.hand img{width:100%;border-radius:8px;border:1px solid var(--line);display:block}.hand figcaption{font-size:13px;color:var(--soft);margin-top:3px}
 footer{text-align:center;color:var(--soft);font-size:13px;padding:10px 0 30px}
 @media(max-width:700px){.cards,.stats{grid-template-columns:1fr 1fr}}
 </style></head><body>
@@ -71,9 +72,11 @@ footer{text-align:center;color:var(--soft);font-size:13px;padding:10px 0 30px}
    <label>Lines: <span id="pnv">90</span></label><input type="range" id="pn" min="10" max="400" value="90">
   </div>
   <div data-mode="grid" class="hidden">
-   <p>A rectangular frame with the thread in straight vertical and horizontal lines, one single thread. The frame and the route are fixed: download the ready job.</p>
+   <p>The thread runs in straight vertical and horizontal lines, one single thread. The frame and the route are fixed: choose the frame and download the ready job.</p>
+   <label>Frame</label><div class="tabs" id="gkinds"><button class="tab on" data-g="rectangle">Rectangle</button><button class="tab" data-g="circle">Circle</button></div>
+   <p class="hint" id="gridinfo"></p>
    <div id="gridfile"></div>
-   <div class="warn"><b>Not tested on a real printer yet,</b> on any of the three printers.</div>
+   <div class="warn"><b>Not tested on a real printer yet,</b> on any of the three printers. Watch the first job.</div>
   </div>
   <div data-mode="list" class="hidden">
    <label>Pin numbers, in order</label><textarea id="plist" placeholder="0 45 12 57 24 ..."></textarea>
@@ -81,7 +84,10 @@ footer{text-align:center;color:var(--soft);font-size:13px;padding:10px 0 30px}
   </div>
   <div id="msg" class="err"></div>
  </div>
- <div class="col"><canvas id="view" width="880" height="880"></canvas><p class="hint" id="viewcap">Preview, seen from the front of the printer.</p></div></div>
+ <div class="col"><canvas id="view" width="880" height="880"></canvas><p class="hint" id="viewcap">Preview, seen from the front of the printer.</p>
+  <div class="hand hidden" data-mode="grid"><b>Prefer to weave by hand?</b> There is a separate model with rectangular and round frames and a thread pen, no winder needed: <a href="https://makerworld.com/en/models/3812265" target="_blank" rel="noopener">String Art Photo Frames with Thread Pen, on MakerWorld</a>.
+    <div class="ph"><figure style="flex:.72"><img src="img/hand_rectangle.jpg" alt="Black rectangular frame with a web of white thread, woven by hand" loading="lazy"><figcaption>Rectangle, woven by hand</figcaption></figure><figure style="flex:.96"><img src="img/hand_circle.jpg" alt="Yellow round frame with white and orange thread, woven by hand" loading="lazy"><figcaption>Circle, woven by hand</figcaption></figure></div>
+    <span class="hint">The hand frames have other pins: do not use them with the files on this page.</span></div></div></div>
 </section>
 
 <section id="out" class="hidden"><h2><span class="n">4</span>Download</h2>
@@ -102,7 +108,7 @@ footer{text-align:center;color:var(--soft);font-size:13px;padding:10px 0 30px}
 import { buildJob, buildWindingOnly, package3mf, checkSequence, chordOk, windingSeconds } from "./winder.js";
 const $ = id => document.getElementById(id);
 let P = null, DATA = null, PREFIX = null, RDATA = null, RPREFIX = null, MODE = "shape", SEQ = null, FILES = null;
-let SHAPE = "heart", KIND = "outline", UPD = 0;
+let SHAPE = "heart", KIND = "outline", GRID = "rectangle", GRIDS = null, UPD = 0;
 const cache = {};
 
 async function load(p) {
@@ -135,9 +141,6 @@ document.querySelectorAll("#printers .card").forEach(c => c.onclick = async () =
   $("untested").classList.toggle("hidden", DATA.tested);
   $("readyfiles").innerHTML = FILES[P].filter(f => !f.includes("_grid_")).map(f => `<a class="dl" href="files/${P}/${f}" download>${f}</a>`).join("")
     + `<p class="hint">calib_gap = needle height with the 3 mm gauge (prints nothing) · string_job_demo = small frame + star${P === "A1" ? " · winding_only_demo = the star again on the frame still on the plate" : ""}</p>`;
-  const g = FILES[P].find(f => f.startsWith("string_job_grid_"));
-  const gw = FILES[P].find(f => f.startsWith("winding_only_grid_"));
-  $("gridfile").innerHTML = g ? `<a class="dl" href="files/${P}/${g}" download>${g}</a>` + (gw ? `<a class="dl" href="files/${P}/${gw}" download>${gw}</a><p class="hint">winding_only = only the winding again, on the frame still on the plate, if the thread breaks. Before you send it: do not move the frame or the plate, take off the needle mount and the old thread, and raise the head to at least 30 mm above the pins. The head waits 15 s behind the frame: if the nozzle is not above the empty plate, press Stop.</p>` : "") : "<p>Not available for this printer.</p>";
   const n = DATA.layout.num_pins, step = $("pstep"), step2 = $("pstep2");
   step.max = step2.max = Math.floor(n / 2); if (+step.value > n / 2) step.value = Math.floor(n * 0.35);
   ["first", "design", "out"].forEach(id => $(id).classList.remove("hidden"));
@@ -153,6 +156,9 @@ document.querySelectorAll("#tabs .tab").forEach(t => t.onclick = () => {
 ["pat", "pstep", "pstep2", "pn", "plist"].forEach(id => $(id).addEventListener("input", () => update()));
 document.querySelectorAll("#kinds .tab").forEach(t => t.onclick = () => {
   document.querySelectorAll("#kinds .tab").forEach(x => x.classList.toggle("on", x === t)); KIND = t.dataset.k; update();
+});
+document.querySelectorAll("#gkinds .tab").forEach(t => t.onclick = () => {
+  document.querySelectorAll("#gkinds .tab").forEach(x => x.classList.toggle("on", x === t)); GRID = t.dataset.g; update();
 });
 const ready = () => ["dl", "dl1", "dl2"].forEach(id => $(id).disabled = !($("confirm").checked && SEQ));
 $("confirm").onchange = ready;
@@ -179,6 +185,29 @@ function draw(seq, bg) {
   g.font = "bold 22px Ubuntu,Arial"; g.fillText("pin 0", x0 + 12, y0 - 6);
   g.fillStyle = "#333"; g.fillText(`${pins.length} pins (0–${pins.length - 1})`, 16, 34);
   if ($("pincount")) $("pincount").textContent = `This frame has ${pins.length} pins, numbered 0–${pins.length - 1}: in another generator, set ${pins.length} pins.`;
+}
+
+// ready grid: files, size and preview of the chosen frame (data/grid.json, local mm, Y away from you)
+function showGrid(d) {
+  const has = f => FILES[P].includes(f), g = `string_job_${d.tag}_${P}.gcode.3mf`, gw = `winding_only_${d.tag}_${P}.gcode.3mf`;
+  const [w, h] = d.size, round = GRID === "circle";
+  $("gridinfo").textContent = `${round ? `Round frame Ø${Math.round(w)} mm` : `Rectangular frame, ${Math.round(w)} × ${Math.round(h)} mm`}, ${d.pins.length} pins, ${d.lines[0]} vertical + ${d.lines[1]} horizontal lines.${round ? " Not the same frame as in Geometric pattern: here the pins stand where the straight lines need them." : ""}`;
+  $("gridfile").innerHTML = `<a class="dl" href="files/${P}/${g}" download>${g}</a>` + (has(gw) ? `<a class="dl" href="files/${P}/${gw}" download>${gw}</a><p class="hint">winding_only = only the winding again, on the frame still on the plate, if the thread breaks. Before you send it: do not move the frame or the plate, take off the needle mount and the old thread, and raise the head to at least 30 mm above the pins. The head waits 15 s behind the frame: if the nozzle is not above the empty plate, press Stop.</p>` : "");
+  const c = $("view").getContext("2d"), s = 790 / Math.max(w, h), T = (x, y) => [440 + x * s, 450 - y * s];
+  c.fillStyle = "#fff"; c.fillRect(0, 0, 880, 880);
+  c.fillStyle = "#eaf0f8"; c.strokeStyle = "#9fb0c6"; c.lineWidth = 1.5; c.beginPath();
+  for (const m of [0, d.width]) {
+    if (round) { c.moveTo(440 + (w / 2 - m) * s, 450); c.arc(440, 450, (w / 2 - m) * s, 0, 2 * Math.PI); }
+    else c.rect(...T(m - w / 2, h / 2 - m), (w - 2 * m) * s, (h - 2 * m) * s);
+  }
+  c.fill("evenodd"); c.stroke();
+  c.strokeStyle = "rgba(20,40,70,0.75)"; c.lineWidth = 1.6; c.beginPath();
+  for (const [a, b, e, f] of d.thread) { c.moveTo(...T(a, b)); c.lineTo(...T(e, f)); }
+  c.stroke();
+  c.fillStyle = "#666"; for (const [x, y] of d.pins) { c.beginPath(); c.arc(...T(x, y), 4, 0, 7); c.fill(); }
+  const [x0, y0] = T(...d.pins[0]); c.fillStyle = "#d32f2f"; c.beginPath(); c.arc(x0, y0, 8, 0, 7); c.fill();
+  c.font = "bold 22px Ubuntu,Arial"; c.fillText("pin 0", x0 - 66, y0 + 26);
+  c.fillStyle = "#333"; c.fillText(`${d.pins.length} pins`, 16, 34);
 }
 
 let HEART_GRID = null;
@@ -261,7 +290,11 @@ async function update() {
   const ht = $("pat").value === "heart"; $("psl").style.display = $("pstep").style.display = ht ? "none" : "";
   $("msg").textContent = ""; SEQ = null;
   $("out").classList.toggle("hidden", MODE === "grid");
-  if (MODE === "grid") { draw(null); return; }
+  if (MODE === "grid") {
+    GRIDS = GRIDS || await (await fetch("data/grid.json", { cache: "no-cache" })).json();
+    if (id === UPD) showGrid(GRIDS[P][GRID]);
+    return;
+  }
   let seq = null, bg = null;
   try {
     if (MODE === "shape") {
