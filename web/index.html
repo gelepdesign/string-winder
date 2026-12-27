@@ -4,7 +4,7 @@
 <style>
 :root{--blue:#123a75;--deep:#0c274f;--yel:#f2d21f;--red:#d32f2f;--grn:#1e9e46;--ink:#16202c;--soft:#556270;--pale:#eaf0f8;--line:#cdd6e2}
 *{box-sizing:border-box}body{margin:0;font:15px/1.5 Ubuntu,"Noto Sans",Arial,sans-serif;color:var(--ink);background:#f6f8fb}
-header{background:var(--deep);color:#fff;padding:18px 24px}header{position:relative}header .yt{margin-top:8px}header .yt a{color:var(--yel);font-weight:700}.kofi{display:inline-block;background:var(--yel);color:var(--deep);font-weight:700;text-decoration:none;border-radius:20px;padding:7px 16px;white-space:nowrap}.kofi:hover{background:#fff}header .kofi{position:absolute;top:18px;right:24px}header h1{padding-right:190px}@media(max-width:640px){header .kofi{position:static;margin-top:10px}header h1{padding-right:0}}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;color:#c9d6ea}
+header{background:var(--deep);color:#fff;padding:18px 24px}header{position:relative}.two{margin:0 0 10px;padding-left:20px}.two li{margin:6px 0}.lnk{background:none;border:0;padding:0;font:inherit;font-weight:700;color:var(--blue);text-decoration:underline;cursor:pointer;word-break:break-all;text-align:left}.lnk:disabled{color:var(--soft);cursor:default;text-decoration:none}header .yt{margin-top:8px}header .yt a{color:var(--yel);font-weight:700}.kofi{display:inline-block;background:var(--yel);color:var(--deep);font-weight:700;text-decoration:none;border-radius:20px;padding:7px 16px;white-space:nowrap}.kofi:hover{background:#fff}header .kofi{position:absolute;top:18px;right:24px}header h1{padding-right:190px}@media(max-width:640px){header .kofi{position:static;margin-top:10px}header h1{padding-right:0}}header h1{margin:0;font-size:24px}header p{margin:4px 0 0;color:#c9d6ea}
 main{max-width:1100px;margin:0 auto;padding:18px}
 section{background:#fff;border:1px solid var(--line);border-radius:10px;padding:16px 18px;margin-bottom:16px}
 h2{margin:0 0 10px;font-size:18px;color:var(--blue);display:flex;align-items:center;gap:10px}
@@ -89,12 +89,17 @@ footer{text-align:center;color:var(--soft);font-size:13px;padding:10px 0 30px}
  <div id="many" class="warn hidden"><b>More than 100 lines:</b> not tested yet. More thread sits on every hook; watch the job and stop if the thread climbs over the hooks.</div>
  <div class="stop"><label style="margin:0"><input type="checkbox" id="confirm"> This file is for my <b class="pname"></b>. I will not send it to another printer.</label></div>
  <button class="go" id="dl" disabled>Download <span id="fname"></span></button>
- <p class="hint">Open the file in Bambu Studio (File → Open project) or copy it to the microSD card, then send it like the demo: needle mount OFF, plate empty. At the pause: clip on the mount, thread the needle, Resume.</p>
+ <div id="two"><p style="margin:10px 0 4px"><b>You get two files.</b> If the browser asks, allow it to download several files. You can also take them one by one:</p>
+  <ul class="two"><li><button class="lnk" id="dl1" disabled></button><br>the whole job: prints the frame, then winds</li>
+  <li><button class="lnk" id="dl2" disabled></button><br>only the winding, from the first line, on the frame <b>still on the plate</b>: use it if the thread breaks or the winding fails</li></ul></div>
+ <div id="wohelp" class="warn"><b>Before you send winding_only:</b> do not move the frame or the plate. Take off the needle mount and the old thread. On the printer screen, raise the head to at least 30 mm above the pins. Then send it and watch: the head goes behind the frame and waits 15 s. <b>If the nozzle is not above the empty plate, press Stop.</b> At the pause: clip on the mount, thread the needle, Resume.</div>
+ <p id="nowo" class="hint hidden"><b>winding_only is for the A1 only.</b> Homing with a frame on the plate is not worked out for the <span class="pname"></span>: if the winding fails, print the frame again.</p>
+ <p class="hint">Open the file in Bambu Studio (File → Open project) or copy it to the microSD card, then send the whole job (string_job or your_design) like the demo: needle mount OFF, plate empty. At the pause: clip on the mount, thread the needle, Resume.</p>
 </section>
 <footer>String Art Winder by Gelep Design · free for personal use · the files come without any warranty: watch your printer while it runs<br>The generator is free. If it saved you time, you can <a href="https://ko-fi.com/gelepdesign" target="_blank" rel="noopener">buy me a coffee on Ko-fi</a> ☕</footer>
 </main>
 <script type="module">
-import { buildJob, package3mf, checkSequence, chordOk, windingSeconds } from "./winder.js";
+import { buildJob, buildWindingOnly, package3mf, checkSequence, chordOk, windingSeconds } from "./winder.js";
 const $ = id => document.getElementById(id);
 let P = null, DATA = null, PREFIX = null, RDATA = null, RPREFIX = null, MODE = "shape", SEQ = null, FILES = null;
 let SHAPE = "heart", KIND = "outline", UPD = 0;
@@ -130,8 +135,9 @@ document.querySelectorAll("#printers .card").forEach(c => c.onclick = async () =
   $("untested").classList.toggle("hidden", DATA.tested);
   $("readyfiles").innerHTML = FILES[P].filter(f => !f.includes("_grid_")).map(f => `<a class="dl" href="files/${P}/${f}" download>${f}</a>`).join("")
     + `<p class="hint">calib_gap = needle height with the 3 mm gauge (prints nothing) · string_job_demo = small frame + star${P === "A1" ? " · winding_only_demo = the star again on the frame still on the plate" : ""}</p>`;
-  const g = FILES[P].find(f => f.includes("_grid_"));
-  $("gridfile").innerHTML = g ? `<a class="dl" href="files/${P}/${g}" download>${g}</a>` : "<p>Not available for this printer.</p>";
+  const g = FILES[P].find(f => f.startsWith("string_job_grid_"));
+  const gw = FILES[P].find(f => f.startsWith("winding_only_grid_"));
+  $("gridfile").innerHTML = g ? `<a class="dl" href="files/${P}/${g}" download>${g}</a>` + (gw ? `<a class="dl" href="files/${P}/${gw}" download>${gw}</a><p class="hint">winding_only = only the winding again, on the frame still on the plate, if the thread breaks. Before you send it: do not move the frame or the plate, take off the needle mount and the old thread, and raise the head to at least 30 mm above the pins. The head waits 15 s behind the frame: if the nozzle is not above the empty plate, press Stop.</p>` : "") : "<p>Not available for this printer.</p>";
   const n = DATA.layout.num_pins, step = $("pstep"), step2 = $("pstep2");
   step.max = step2.max = Math.floor(n / 2); if (+step.value > n / 2) step.value = Math.floor(n * 0.35);
   ["first", "design", "out"].forEach(id => $(id).classList.remove("hidden"));
@@ -148,7 +154,8 @@ document.querySelectorAll("#tabs .tab").forEach(t => t.onclick = () => {
 document.querySelectorAll("#kinds .tab").forEach(t => t.onclick = () => {
   document.querySelectorAll("#kinds .tab").forEach(x => x.classList.toggle("on", x === t)); KIND = t.dataset.k; update();
 });
-$("confirm").onchange = () => $("dl").disabled = !($("confirm").checked && SEQ);
+const ready = () => ["dl", "dl1", "dl2"].forEach(id => $(id).disabled = !($("confirm").checked && SEQ));
+$("confirm").onchange = ready;
 // ---------- view: bed coordinates, seen from the front (Y up)
 function viewTf() {
   const pins = DATA.layout.pins, xs = pins.map(p => p.x), ys = pins.map(p => p.y);
@@ -290,16 +297,30 @@ function show(seq, bg) {
 }
 function finish() {
   const name = MODE === "shape" ? `string_job_${SHAPE}_${KIND}_${P}.gcode.3mf` : `your_design_${P}.gcode.3mf`;
-  $("fname").textContent = name; $("dl").dataset.name = name;
-  $("dl").disabled = !($("confirm").checked && SEQ);
+  const base = MODE === "shape" ? `${SHAPE}_${KIND}` : "your_design", two = !!DATA.winding_only;
+  $("fname").textContent = two ? "both files" : name; $("dl1").dataset.name = $("dl1").textContent = name;
+  $("dl2").dataset.name = $("dl2").textContent = `winding_only_${base}_${P}.gcode.3mf`;
+  ["two", "wohelp"].forEach(id => $(id).classList.toggle("hidden", !two)); $("nowo").classList.toggle("hidden", two);
+  ready();
 }
-$("dl").onclick = async () => {
+async function download(full, winding) {
   if (!SEQ) return;
-  $("dl").disabled = true;
-  const job = buildJob(DATA, PREFIX, SEQ);
-  const blob = await package3mf(DATA, job.text);
-  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = $("dl").dataset.name; a.click();
-  setTimeout(() => { URL.revokeObjectURL(a.href); $("dl").disabled = !$("confirm").checked; }, 1500);
-};
+  const data = DATA, jobs = [];                      // everything is built from one design, before the first download starts
+  if (full) jobs.push([$("dl1").dataset.name, buildJob(data, PREFIX, SEQ).text]);
+  if (winding && data.winding_only) jobs.push([$("dl2").dataset.name, buildWindingOnly(data, PREFIX, SEQ)]);
+  ["dl", "dl1", "dl2"].forEach(id => $(id).disabled = true);
+  try {
+    const files = [];
+    for (const [name, text] of jobs) files.push([name, await package3mf(data, text)]);
+    for (const [name, blob] of files) {
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = name; a.click();
+      setTimeout(() => URL.revokeObjectURL(a.href), 60000);
+      await new Promise(r => setTimeout(r, 800));     // browsers drop a second download started at the same moment
+    }
+  } finally { ready(); }
+}
+$("dl").onclick = () => download(true, true);
+$("dl1").onclick = () => download(true, false);
+$("dl2").onclick = () => download(false, true);
 </script>
 </body></html>
