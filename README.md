@@ -24,7 +24,7 @@ Tested on the A1. The A1 mini and A2L files are made from the official Bambu Stu
 |---|---|
 | `web/` | The generator page |
 | `web/data/` | Frames for the generator: round frame and shaped frames, one set per printer |
-| `web/files/<printer>/` | Ready jobs: needle height (`calib_gap_…`), demo star (`string_job_demo_…`), grid (`string_job_grid_…`) |
+| `web/files/<printer>/` | Ready jobs: needle height (`calib_gap_…`), demo star (`string_job_demo_…`), grid (`string_job_grid_…`); on the A1 also `winding_only_…`: only the winding again, on the frame still on the plate |
 | `docs/` | [Assembly and user guide](docs/String-Art-Winder-Guide.pdf) · [Generator manual](docs/String-Art-Winder-Generator-Manual.pdf) · [Your first heart](docs/String-Art-Winder-Your-First-Heart.pdf) |
 
 ## Download
